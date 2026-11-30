@@ -15,7 +15,7 @@ const sampleTestimonials = [
   {
     name: 'Parliamentary Constituency Office',
     designation: 'Chief Campaign Strategist',
-    quote: 'JANMAT360’s data-backed perception audits and real-time voter pulse helped our war room make rapid, evidence-based tactical decisions right up to polling day.',
+    quote: 'MATSHAKTI’s data-backed perception audits and real-time voter pulse helped our war room make rapid, evidence-based tactical decisions right up to polling day.',
     sample: true,
     published: true,
   },

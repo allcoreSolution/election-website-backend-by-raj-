@@ -36,7 +36,7 @@ export const makeUpload = (allowed) =>
     fileFilter: (_req, file, cb) => (allowed.includes(file.mimetype) ? cb(null, true) : cb(bad('File type not allowed'))),
   });
 
-export async function saveFile(file, folder = 'janmat360', { private: isPrivate = false } = {}) {
+export async function saveFile(file, folder = 'matshakti', { private: isPrivate = false } = {}) {
   if (!SIGNATURES[file.mimetype]?.(file.buffer)) throw bad('File content does not match its type');
   const name = crypto.randomBytes(16).toString('hex') + EXT[file.mimetype];
   if (cloudinaryEnabled()) {

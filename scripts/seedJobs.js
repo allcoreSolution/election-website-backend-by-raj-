@@ -84,7 +84,7 @@ const jobs = [
   }
 ];
 
-const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/janmat360';
+const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/matshakti';
 await mongoose.connect(uri);
 
 let count = 0;

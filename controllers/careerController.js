@@ -12,10 +12,10 @@ applications.create = ah(async (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'Please attach your resume (PDF or Word, max 5 MB)' });
   const job = await Job.findOne({ _id: req.body.job, published: true });
   if (!job) return res.status(400).json({ message: 'This job opening is no longer available' });
-  const { url, publicId } = await saveFile(req.file, 'janmat360/resumes', { private: true });
+  const { url, publicId } = await saveFile(req.file, 'matshakti/resumes', { private: true });
   const doc = await Application.create({ ...pick(req.body, ['name', 'email', 'phone', 'coverNote']), job: job._id, resume: url, resumeId: publicId });
   notifyAdmin(`New job application: ${job.title}`, `${doc.name}\n${doc.email}\n${doc.phone}`);
-  sendMail(doc.email, 'Application received - Janmat360', `Hello ${doc.name},\n\nWe have received your application for ${job.title}. Our team will contact you if your profile matches.\n\nJanmat360`);
+  sendMail(doc.email, 'Application received - MatShakti', `Hello ${doc.name},\n\nWe have received your application for ${job.title}. Our team will contact you if your profile matches.\n\nMatShakti`);
   res.status(201).json({ message: 'Received' });
 });
 

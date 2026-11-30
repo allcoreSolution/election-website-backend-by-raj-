@@ -18,7 +18,7 @@ export const submission = (Model, fields, label) =>
     const doc = await Model.create(data);
     const summary = fields.map((f) => `${f}: ${doc[f] ?? ''}`).join('\n');
     notifyAdmin(`New ${label}`, summary);
-    sendMail(doc.email, `We received your ${label.toLowerCase()} - Janmat360`,
-      `Hello ${doc.name},\n\nThank you for contacting Janmat360. We have received your ${label.toLowerCase()} and will reply within one working day.\n\n${summary}\n\nJanmat360`);
+    sendMail(doc.email, `We received your ${label.toLowerCase()} - MatShakti`,
+      `Hello ${doc.name},\n\nThank you for contacting MatShakti. We have received your ${label.toLowerCase()} and will reply within one working day.\n\n${summary}\n\nMatShakti`);
     res.status(201).json({ message: 'Received', id: doc._id });
   });

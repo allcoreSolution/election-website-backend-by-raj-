@@ -11,7 +11,7 @@ import Job from '../models/Job.js';
 let adminCookie = '';
 const TEST_ADMIN = {
   name: 'Test Auditor',
-  email: 'test_auditor@janmat360.in',
+  email: 'test_auditor@matshakti.in',
   password: 'TestPassword123!',
 };
 

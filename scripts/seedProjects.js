@@ -14,7 +14,7 @@ const projects = [
     description: `### Challenge
 In the 2024 Assembly elections, the client was trailing in 18 key rural-semi-urban constituencies with an average anti-incumbency deficit of 9.2%. Opposition forces had dominated the local narrative on farmer distress and youth employment.
 
-### Janmat360 Strategy
+### MatShakti Strategy
 1. **Constituency Reconnaissance:** We conducted a 40-day baseline survey across 4,200 sample voters per seat, uncovering that local welfare scheme delivery bottlenecks was the core voter dissatisfaction rather than state leadership approval.
 2. **Hyper-Local Message Realignment:** Shifted the campaign narrative from defensive party achievements to a concrete "Vikas Sankalp Guarantee" localized for each taluka.
 3. **Panna Pramukh War Room:** Activated 5,400 booth-level workers equipped with geo-tagged verification apps, ensuring 3 complete cycles of door-to-door household reach.
@@ -40,7 +40,7 @@ In the 2024 Assembly elections, the client was trailing in 18 key rural-semi-urb
     description: `### Challenge
 A massive parliamentary seat spanning 6 assembly segments with over 18.5 lakh registered voters. The candidate needed to establish rapid recognition and mobilize first-time voters without massive overspending.
 
-### Janmat360 Strategy
+### MatShakti Strategy
 1. **Voter Segmentation:** Segmented the voter base into 4 key demographics: First-time Gen Z voters, rural women self-help group members, small shopkeepers, and agrarian youth.
 2. **WhatsApp Command Center:** Architected a network of 1,800 opt-in localized WhatsApp broadcasting groups categorized by ward and village cluster.
 3. **Daily Content Factory:** Produced 3-5 high-impact short-form videos daily covering candidate townhalls, youth vision talks, and rapid rebuttals to opponent speeches within 45 minutes of broadcast.
@@ -66,7 +66,7 @@ A massive parliamentary seat spanning 6 assembly segments with over 18.5 lakh re
     description: `### Challenge
 In an urban civic election characterized by low voter turnout and cynicism toward municipal politicians, candidates needed a credible, issue-based appeal to mobilize middle-class and residential societies.
 
-### Janmat360 Strategy
+### MatShakti Strategy
 1. **GIS Grievance Mapping:** Mapped every street-level issue—potable water pressure, stormwater drainage, garbage collection hotspots, and streetlighting—into a geospatial ward atlas.
 2. **Ward-Specific Manifestos:** Released 34 customized single-page neighborhood action manifestos instead of a generic city-wide booklet.
 3. **Resident Welfare Association (RWA) Townhalls:** Facilitated 84 structured, live-streamed townhalls with resident associations.
@@ -90,7 +90,7 @@ In an urban civic election characterized by low voter turnout and cynicism towar
     description: `### Challenge
 A traditionally difficult rural constituency with scattered hamlets and demoralized local cadre. Previous elections suffered from ghost booth committees where listed volunteers never turned up on voting day.
 
-### Janmat360 Strategy
+### MatShakti Strategy
 1. **Cadre Audit & Re-Recruitment:** Conducted physical verification of all 284 booth committees, replacing inactive agents with energetic youth and respected village elders.
 2. **Panna Pramukh GPS App:** Provided an offline-first mobile app where each booth worker checked in at least 50 designated voter households.
 3. **Turnout Simulation Drills:** Conducted dry-run polling day drills 10 days before actual voting to test communication lines.
@@ -115,7 +115,7 @@ A traditionally difficult rural constituency with scattered hamlets and demorali
     description: `### Challenge
 A well-educated first-time candidate entered a tough assembly contest dominated by entrenched family dynasties. Despite deep local philanthropic work, public perception saw the candidate as an outsider unprepared for electoral politics.
 
-### Janmat360 Strategy
+### MatShakti Strategy
 1. **Persona Architecture:** Crafted a powerful candidate narrative around "Integrity, Competence, and Direct Service", highlighting zero criminal background and accessible leadership.
 2. **Constituency Padyatra:** Designed a 38-day walking tour covering 140 villages, orchestrating daily evening chaupals where the candidate listened to villagers rather than lecturing.
 3. **Oratory Coaching & Speechwriting:** Refined speech delivery, television debate performance, and localized dialect idioms.
@@ -139,9 +139,9 @@ A well-educated first-time candidate entered a tough assembly contest dominated 
     description: `### Challenge
 Elections across 54 Zilla Parishad seats were fragmented across multi-cornered contests. Farmers had deep frustration over delayed crop insurance payouts and electricity supply for tubewells.
 
-### Janmat360 Strategy
+### MatShakti Strategy
 1. **Agri-Grievance Survey:** Collected village-by-village data on unpaid insurance claims, creating a hard-hitting "White Paper on Farmer Rights".
-2. **Kisan Chaupal Network:** Conducted 220 village meetings led by local farming influencers equipped with Janmat360 issue cards.
+2. **Kisan Chaupal Network:** Conducted 220 village meetings led by local farming influencers equipped with MatShakti issue cards.
 3. **Sound-Van Audio Jingles:** Deployed 15 mobile sound-vans playing catchy local folk songs explaining the election symbol and key pledges.
 4. **Polling Day Logistics:** Stationed volunteer kiosks 200 meters outside every polling station to help elderly farmers check their voter roll slips.
 
@@ -156,7 +156,7 @@ Elections across 54 Zilla Parishad seats were fragmented across multi-cornered c
   }
 ];
 
-const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/janmat360';
+const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/matshakti';
 await mongoose.connect(uri);
 
 let added = 0;

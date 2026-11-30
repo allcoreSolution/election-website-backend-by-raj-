@@ -20,7 +20,7 @@ const images = {
 
 const defaultImg = 'https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?auto=format&fit=crop&w=1200&q=80';
 
-const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/janmat360';
+const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/matshakti';
 await mongoose.connect(uri);
 
 const all = await Service.find({});
