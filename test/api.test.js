@@ -198,6 +198,105 @@ describe('4. Admin CRUD and Visibility Scoping', () => {
     expect(found).toBe(true);
   });
 
+  it('Admin PUT /api/services/:id updates published status and reflects in published filter', async () => {
+    // 1. Toggle to published = true
+    const updateRes = await request(app)
+      .put(`/api/services/${createdServiceId}`)
+      .set('Cookie', adminCookie)
+      .send({ published: true });
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.published).toBe(true);
+
+    // 2. Query with published=true
+    const filterRes = await request(app)
+      .get('/api/services?published=true')
+      .set('Cookie', adminCookie);
+    expect(filterRes.status).toBe(200);
+    const foundInPublished = filterRes.body.items.some((s) => s._id === createdServiceId);
+    expect(foundInPublished).toBe(true);
+
+    // 3. Query with published=false should NOT include it
+    const filterDraftRes = await request(app)
+      .get('/api/services?published=false')
+      .set('Cookie', adminCookie);
+    expect(filterDraftRes.status).toBe(200);
+    const foundInDraft = filterDraftRes.body.items.some((s) => s._id === createdServiceId);
+    expect(foundInDraft).toBe(false);
+  });
+
+  it('Admin PUT /api/contacts/:id updates status to "In progress" and "Resolved"', async () => {
+    // Create test contact
+    const createRes = await request(app)
+      .post('/api/contacts')
+      .send({
+        name: 'Action Button Tester',
+        email: 'action_test@example.com',
+        subject: 'Button Test Subject',
+        message: 'Testing status update buttons in admin panel.',
+      });
+    expect(createRes.status).toBe(201);
+    const contactId = createRes.body.id;
+
+    // Update status to "In progress"
+    const inProgressRes = await request(app)
+      .put(`/api/contacts/${contactId}`)
+      .set('Cookie', adminCookie)
+      .send({ status: 'In progress' });
+    expect(inProgressRes.status).toBe(200);
+    expect(inProgressRes.body.status).toBe('In progress');
+
+    // Update status to "Resolved"
+    const resolvedRes = await request(app)
+      .put(`/api/contacts/${contactId}`)
+      .set('Cookie', adminCookie)
+      .send({ status: 'Resolved' });
+    expect(resolvedRes.status).toBe(200);
+    expect(resolvedRes.body.status).toBe('Resolved');
+
+    // Clean up
+    await request(app).delete(`/api/contacts/${contactId}`).set('Cookie', adminCookie);
+  });
+
+  it('Admin PUT /api/consultations/:id updates status to "Confirmed"', async () => {
+    // Create test consultation
+    const createRes = await request(app)
+      .post('/api/consultations')
+      .send({
+        name: 'Booking Tester',
+        email: 'booking_tester@example.com',
+        phone: '9876543210',
+        service: 'Election Campaign War Room',
+        date: '2026-12-20',
+        time: '11:00 AM',
+        requirements: 'Testing booking confirmation action.',
+      });
+    expect(createRes.status).toBe(201);
+    const bookingId = createRes.body.id;
+
+    // Update status to Confirmed
+    const confirmRes = await request(app)
+      .put(`/api/consultations/${bookingId}`)
+      .set('Cookie', adminCookie)
+      .send({ status: 'Confirmed' });
+    expect(confirmRes.status).toBe(200);
+    expect(confirmRes.body.status).toBe('Confirmed');
+
+    // Clean up
+    await request(app).delete(`/api/consultations/${bookingId}`).set('Cookie', adminCookie);
+  });
+
+  it('Admin PUT /api/settings/site updates and retrieves settings', async () => {
+    const saveRes = await request(app)
+      .put('/api/settings/site')
+      .set('Cookie', adminCookie)
+      .send({ value: { phone: '+91 98765 43210', tagline: '360° Political Intelligence' } });
+    expect(saveRes.status).toBe(200);
+
+    const getRes = await request(app).get('/api/settings/site');
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.phone).toBe('+91 98765 43210');
+  });
+
   it('Admin DELETE /api/services deletes service', async () => {
     const res = await request(app)
       .delete(`/api/services/${createdServiceId}`)
