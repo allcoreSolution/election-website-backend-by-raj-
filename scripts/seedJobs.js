@@ -25,7 +25,7 @@ const jobs = [
     requirements: [
       'Degree in Statistics, Economics, Data Science, Political Science, or related quantitative field',
       'Proficiency in Python/R, SQL, and data visualization tools (Tableau, PowerBI, or GIS software)',
-      'Deep understanding of Indian electoral geography, caste matrix dynamics, and past election data',
+      'Deep understanding of Indian electoral geography, demographic dynamics, and past election data',
       'Strong ability to translate complex numerical patterns into 1-page executive action points'
     ],
     published: true

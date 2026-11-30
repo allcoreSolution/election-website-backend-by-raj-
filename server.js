@@ -67,7 +67,12 @@ if (process.env.NODE_ENV === 'production' && fs.existsSync(dist)) {
 }
 app.use(errorHandler);
 
+export { app };
+export default app;
+
 const port = process.env.PORT || 5000;
-connectDB()
-  .then(() => app.listen(port, () => console.log(`Janmat360 API on :${port}`)))
-  .catch((e) => { console.error('Startup failed:', e.message); process.exit(1); });
+if (process.env.NODE_ENV !== 'test') {
+  connectDB()
+    .then(() => app.listen(port, () => console.log(`Janmat360 API on :${port}`)))
+    .catch((e) => { console.error('Startup failed:', e.message); process.exit(1); });
+}

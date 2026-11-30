@@ -16,7 +16,7 @@ const members = [
   {
     name: 'Dr. Ananya Mukherjee',
     role: 'Head of Psephology & Data Science',
-    bio: 'Ph.D. in Applied Statistics from ISI Kolkata. Pioneer in micro-caste matrix regression, GIS-based booth telemetry, and voter sentiment swing algorithms.',
+    bio: 'Ph.D. in Applied Statistics from ISI Kolkata. Pioneer in demographic regression, GIS-based booth telemetry, and voter sentiment swing algorithms.',
     photo: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=800&q=80',
     leadership: true,
     order: 2,

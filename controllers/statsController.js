@@ -16,7 +16,7 @@ export const stats = ah(async (_req, res) => {
   ] = await Promise.all([
     Service.countDocuments(), Project.countDocuments(), Team.countDocuments(), Job.countDocuments(),
     Application.countDocuments(), Contact.countDocuments(), Consultation.countDocuments(),
-    Testimonial.countDocuments().catch(() => 3),
+    Testimonial.countDocuments(),
     Application.countDocuments(n), Contact.countDocuments(n), Consultation.countDocuments(n),
     Contact.find().sort('-createdAt').limit(5), Consultation.find().sort('-createdAt').limit(5),
     Application.find().sort('-createdAt').limit(5).populate('job'),
