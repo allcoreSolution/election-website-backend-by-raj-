@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import { media } from '../controllers/mediaController.js';
+import { protect } from '../middleware/authMiddleware.js';
+import { makeUpload, IMAGES } from '../middleware/uploadMiddleware.js';
+const r = Router();
+r.use(protect);
+r.get('/', media.list);
+r.post('/upload', makeUpload(IMAGES).single('file'), media.upload);
+r.delete('/:id', media.remove);
+export default r;
