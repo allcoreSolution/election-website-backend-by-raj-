@@ -7,6 +7,7 @@ import Admin, { hashPassword } from '../models/Admin.js';
 import Service from '../models/Service.js';
 import Project from '../models/Project.js';
 import Job from '../models/Job.js';
+import Setting from '../models/Setting.js';
 
 let adminCookie = '';
 const TEST_ADMIN = {
@@ -44,6 +45,7 @@ afterAll(async () => {
   await Service.deleteMany({ title: /^Test Audit Service/ });
   await Project.deleteMany({ title: /^Test Audit Project/ });
   await Job.deleteMany({ title: /^Test Audit Job/ });
+  await Setting.deleteOne({ key: 'email_config', 'value.smtpPass': 'test-secret-pass' });
   await mongoose.disconnect();
 });
 
@@ -354,6 +356,31 @@ describe('6. Branded MatShakti Email Page Endpoints', () => {
       .set('Cookie', adminCookie)
       .send({ to: 'invalid-email', subject: 'Test', message: 'Hello' });
     expect(res.status).toBe(400);
+  });
+
+  it('PUT /api/email/config saves configuration and never leaks secrets', async () => {
+    const saveRes = await request(app)
+      .put('/api/email/config')
+      .set('Cookie', adminCookie)
+      .send({
+        provider: 'smtp',
+        senderName: 'MatShakti',
+        senderEmail: 'matshakti@gmail.com',
+        notifyEmail: 'matshakti@gmail.com',
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+        smtpUser: 'matshakti@gmail.com',
+        smtpPass: 'test-secret-pass',
+      });
+    expect(saveRes.status).toBe(200);
+    expect(saveRes.body.from).toBe('MatShakti <matshakti@gmail.com>');
+    expect(saveRes.body.hasPassword).toBe(true);
+    expect(saveRes.body.smtpPass).toBeUndefined();
+
+    const statusRes = await request(app).get('/api/email/status').set('Cookie', adminCookie);
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.smtpPass).toBeUndefined();
+    expect(statusRes.body.apiKey).toBeUndefined();
   });
 });
 

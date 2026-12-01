@@ -1,17 +1,8 @@
 import nodemailer from 'nodemailer';
 import Setting from '../models/Setting.js';
 
-let transporter;
-const getTransporter = () => {
-  if (!process.env.SMTP_HOST) return null;
-  transporter ||= nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: Number(process.env.SMTP_PORT) === 465,
-    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
-  });
-  return transporter;
-};
+const sanitizeBrand = (str = '') =>
+  String(str).replace(/janmat360/gi, (m) => (m[0] === 'J' ? 'MatShakti' : 'matshakti'));
 
 export function escapeHtml(str = '') {
   return String(str)
@@ -22,11 +13,71 @@ export function escapeHtml(str = '') {
     .replace(/'/g, '&#39;');
 }
 
+export async function getEmailConfig() {
+  let dbCfg = {};
+  try {
+    const doc = await Setting.findOne({ key: 'email_config' }).lean();
+    if (doc?.value && typeof doc.value === 'object') dbCfg = doc.value;
+  } catch {
+    // Ignore DB errors in fallback contexts
+  }
+
+  const site = await getSiteBrand();
+  const envFrom = process.env.MAIL_FROM ? sanitizeBrand(process.env.MAIL_FROM) : '';
+  const envNotify = process.env.ADMIN_NOTIFY_EMAIL ? sanitizeBrand(process.env.ADMIN_NOTIFY_EMAIL) : '';
+
+  const smtpHost = (dbCfg.smtpHost ?? process.env.SMTP_HOST ?? '').trim();
+  const smtpPort = Number(dbCfg.smtpPort || process.env.SMTP_PORT) || 587;
+  const smtpUser = (dbCfg.smtpUser ?? process.env.SMTP_USER ?? '').trim();
+  const smtpPass = dbCfg.smtpPass || process.env.SMTP_PASS || '';
+  const apiKey = dbCfg.apiKey || process.env.RESEND_API_KEY || process.env.BREVO_API_KEY || '';
+  const webhookUrl = (dbCfg.webhookUrl ?? process.env.EMAIL_WEBHOOK_URL ?? '').trim();
+
+  let provider = dbCfg.provider || '';
+  if (!provider) {
+    if (process.env.RESEND_API_KEY) provider = 'resend';
+    else if (process.env.BREVO_API_KEY) provider = 'brevo';
+    else if (webhookUrl) provider = 'webhook';
+    else provider = 'smtp';
+  }
+
+  const senderName = (dbCfg.senderName || site.name || 'MatShakti').trim();
+  const senderEmail = (dbCfg.senderEmail || smtpUser || site.email || 'info@matshakti.in').trim();
+  const notifyEmail = (dbCfg.notifyEmail || site.email || envNotify || senderEmail).trim();
+  const from = dbCfg.senderEmail
+    ? `${senderName} <${senderEmail}>`
+    : (envFrom && !envFrom.includes('janmat360') ? envFrom : `${senderName} <${senderEmail}>`);
+
+  const configured =
+    (provider === 'smtp' && Boolean(smtpHost && smtpUser && smtpPass)) ||
+    (provider === 'resend' && Boolean(apiKey)) ||
+    (provider === 'brevo' && Boolean(apiKey)) ||
+    (provider === 'webhook' && Boolean(webhookUrl));
+
+  return {
+    provider,
+    senderName,
+    senderEmail,
+    notifyEmail,
+    from,
+    smtpHost,
+    smtpPort,
+    smtpUser,
+    smtpPass,
+    apiKey,
+    webhookUrl,
+    configured,
+    site,
+  };
+}
+
 export async function getSiteBrand() {
-  const fallbackOrigin = (process.env.CLIENT_URL || 'https://election-website-frontend-by-raj-gqrj.onrender.com')
-    .split(',')[0]
-    .trim()
-    .replace(/\/+$/, '');
+  const isProd = process.env.NODE_ENV === 'production';
+  const rawEnvUrl = (process.env.CLIENT_URL || '').split(',')[0].trim().replace(/\/+$/, '');
+  const prodDefault = 'https://election-website-frontend-by-raj-gqrj.onrender.com';
+  const siteUrl = isProd && (!rawEnvUrl || rawEnvUrl.includes('localhost') || rawEnvUrl.includes('127.0.0.1'))
+    ? prodDefault
+    : (rawEnvUrl || prodDefault);
 
   let dbSite = {};
   try {
@@ -43,7 +94,7 @@ export async function getSiteBrand() {
     phone: dbSite.phone || '+91 98765 43210',
     email: dbSite.email || 'info@matshakti.in',
     address: dbSite.address || 'New Delhi, India',
-    siteUrl: fallbackOrigin || 'https://election-website-frontend-by-raj-gqrj.onrender.com',
+    siteUrl,
   };
 }
 
@@ -220,6 +271,46 @@ export function buildEmailHtml({
 </html>`;
 }
 
+function createSmtpTransporter(cfg) {
+  return nodemailer.createTransport({
+    host: cfg.smtpHost,
+    port: cfg.smtpPort,
+    secure: cfg.smtpPort === 465,
+    auth: cfg.smtpUser ? { user: cfg.smtpUser, pass: cfg.smtpPass } : undefined,
+    connectionTimeout: 9000,
+    greetingTimeout: 9000,
+    socketTimeout: 12000,
+  });
+}
+
+function formatMailerError(err) {
+  const msg = String(err?.message || err || 'Email failed');
+  if (msg.toLowerCase().includes('timeout') || msg.includes('ETIMEDOUT') || msg.includes('ECONNREFUSED')) {
+    return 'SMTP connection timed out. Note: Render Free plan blocks outbound SMTP ports (465/587). Use Brevo / Resend / Google Apps Script HTTPS mode below for instant live delivery on Render.';
+  }
+  if (msg.includes('535') || msg.toLowerCase().includes('username and password')) {
+    return 'Gmail/SMTP rejected login (535). Make sure 2-Step Verification is ON and use a 16-character Google App Password.';
+  }
+  return msg;
+}
+
+export async function verifyEmailConnection() {
+  const cfg = await getEmailConfig();
+  if (!cfg.configured) {
+    return { ok: false, reason: 'Email credentials are not configured yet. Fill and Save Email Settings first.' };
+  }
+  if (cfg.provider === 'smtp') {
+    try {
+      const t = createSmtpTransporter(cfg);
+      await t.verify();
+      return { ok: true, message: `SMTP connection verified (${cfg.smtpHost}:${cfg.smtpPort}) as ${cfg.from}` };
+    } catch (e) {
+      return { ok: false, reason: formatMailerError(e) };
+    }
+  }
+  return { ok: true, message: `${cfg.provider.toUpperCase()} HTTPS delivery ready (${cfg.from})` };
+}
+
 export async function sendRichMail({
   to,
   subject,
@@ -232,9 +323,9 @@ export async function sendRichMail({
   ctaLabel,
   ctaUrl,
 }) {
-  const t = getTransporter();
   if (!to) return { ok: false, reason: 'Recipient email is missing' };
-  const site = await getSiteBrand();
+  const cfg = await getEmailConfig();
+  const { site } = cfg;
   const html = buildEmailHtml({
     badge: badge || 'MATSHAKTI OFFICIAL',
     title: title || subject,
@@ -247,17 +338,81 @@ export async function sendRichMail({
     site,
   });
 
-  if (!t) {
+  if (!cfg.configured) {
     return {
       ok: false,
-      reason: 'SMTP is not configured on the server (set SMTP_HOST, SMTP_USER, SMTP_PASS).',
+      reason: 'Email delivery is not configured yet. Configure SMTP, Brevo/Resend API Key, or Gmail Webhook in Email Settings.',
       html,
     };
   }
 
   try {
+    if (cfg.provider === 'resend') {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${cfg.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: cfg.from,
+          to: [to],
+          subject,
+          html,
+          text: text || intro || subject,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return { ok: false, reason: data.message || `Resend error (${res.status})`, html };
+      }
+      return { ok: true, html };
+    }
+
+    if (cfg.provider === 'brevo') {
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': cfg.apiKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: cfg.senderName, email: cfg.senderEmail },
+          to: [{ email: to, name: recipientName || to }],
+          subject,
+          htmlContent: html,
+          textContent: text || intro || subject,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return { ok: false, reason: data.message || `Brevo error (${res.status})`, html };
+      }
+      return { ok: true, html };
+    }
+
+    if (cfg.provider === 'webhook') {
+      const res = await fetch(cfg.webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to,
+          subject,
+          html,
+          text: text || intro || subject,
+          senderName: cfg.senderName,
+        }),
+      });
+      if (!res.ok) {
+        return { ok: false, reason: `Gmail Webhook returned HTTP ${res.status}`, html };
+      }
+      return { ok: true, html };
+    }
+
+    const t = createSmtpTransporter(cfg);
     await t.sendMail({
-      from: process.env.MAIL_FROM || `${site.name} <${site.email}>`,
+      from: cfg.from,
+      replyTo: cfg.senderEmail,
       to,
       subject,
       text: text || intro || subject,
@@ -265,8 +420,9 @@ export async function sendRichMail({
     });
     return { ok: true, html };
   } catch (e) {
-    console.error('Email failed:', e.message);
-    return { ok: false, reason: e.message, html };
+    const cleanErr = formatMailerError(e);
+    console.error('Email failed:', cleanErr);
+    return { ok: false, reason: cleanErr, html };
   }
 }
 
@@ -275,9 +431,11 @@ export async function sendMail(to, subject, text, templateOpts = {}) {
   return result.ok;
 }
 
-export const notifyAdmin = (subject, text, templateOpts = {}) =>
-  sendMail(process.env.ADMIN_NOTIFY_EMAIL, subject, text, {
+export const notifyAdmin = async (subject, text, templateOpts = {}) => {
+  const cfg = await getEmailConfig();
+  return sendMail(cfg.notifyEmail, subject, text, {
     badge: 'ADMIN ALERT',
     ctaLabel: 'Open Admin Console',
     ...templateOpts,
   });
+};

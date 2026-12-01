@@ -1,16 +1,83 @@
+import Setting from '../models/Setting.js';
 import { ah } from './crud.js';
-import { buildEmailHtml, getSiteBrand, sendRichMail } from '../utils/emailService.js';
+import {
+  buildEmailHtml,
+  getEmailConfig,
+  getSiteBrand,
+  sendRichMail,
+  verifyEmailConnection,
+} from '../utils/emailService.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const getStatus = ah(async (_req, res) => {
-  const site = await getSiteBrand();
+  const cfg = await getEmailConfig();
   res.json({
-    configured: Boolean(process.env.SMTP_HOST),
-    from: process.env.MAIL_FROM || `${site.name} <${site.email}>`,
-    notifyEmail: process.env.ADMIN_NOTIFY_EMAIL || site.email,
-    site,
+    configured: cfg.configured,
+    provider: cfg.provider,
+    from: cfg.from,
+    senderName: cfg.senderName,
+    senderEmail: cfg.senderEmail,
+    notifyEmail: cfg.notifyEmail,
+    smtpHost: cfg.smtpHost,
+    smtpPort: cfg.smtpPort,
+    smtpUser: cfg.smtpUser,
+    hasPassword: Boolean(cfg.smtpPass),
+    hasApiKey: Boolean(cfg.apiKey),
+    webhookUrl: cfg.webhookUrl,
+    site: cfg.site,
   });
+});
+
+export const saveConfig = ah(async (req, res) => {
+  const existingDoc = await Setting.findOne({ key: 'email_config' }).lean();
+  const prev = existingDoc?.value || {};
+  const b = req.body || {};
+
+  const provider = ['smtp', 'brevo', 'resend', 'webhook'].includes(b.provider) ? b.provider : (prev.provider || 'smtp');
+  const nextVal = {
+    provider,
+    senderName: String(b.senderName || prev.senderName || 'MatShakti').trim(),
+    senderEmail: String(b.senderEmail || prev.senderEmail || '').trim(),
+    notifyEmail: String(b.notifyEmail || prev.notifyEmail || '').trim(),
+    smtpHost: String(b.smtpHost ?? prev.smtpHost ?? '').trim(),
+    smtpPort: Number(b.smtpPort || prev.smtpPort || 587),
+    smtpUser: String(b.smtpUser ?? prev.smtpUser ?? '').trim(),
+    smtpPass: String(b.smtpPass || '').trim() || prev.smtpPass || '',
+    apiKey: String(b.apiKey || '').trim() || prev.apiKey || '',
+    webhookUrl: String(b.webhookUrl ?? prev.webhookUrl ?? '').trim(),
+  };
+
+  await Setting.findOneAndUpdate(
+    { key: 'email_config' },
+    { value: nextVal },
+    { upsert: true, new: true }
+  );
+
+  const cfg = await getEmailConfig();
+  res.json({
+    message: 'MatShakti email configuration saved successfully!',
+    configured: cfg.configured,
+    provider: cfg.provider,
+    from: cfg.from,
+    senderName: cfg.senderName,
+    senderEmail: cfg.senderEmail,
+    notifyEmail: cfg.notifyEmail,
+    smtpHost: cfg.smtpHost,
+    smtpPort: cfg.smtpPort,
+    smtpUser: cfg.smtpUser,
+    hasPassword: Boolean(cfg.smtpPass),
+    hasApiKey: Boolean(cfg.apiKey),
+    webhookUrl: cfg.webhookUrl,
+  });
+});
+
+export const verifyStatus = ah(async (_req, res) => {
+  const result = await verifyEmailConnection();
+  if (!result.ok) {
+    return res.status(400).json({ message: result.reason });
+  }
+  res.json({ message: result.message });
 });
 
 export const previewEmail = ah(async (req, res) => {
