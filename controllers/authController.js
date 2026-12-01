@@ -2,12 +2,15 @@ import jwt from 'jsonwebtoken';
 import Admin, { hashPassword } from '../models/Admin.js';
 import { ah } from './crud.js';
 
-const cookieOpts = () => ({
-  httpOnly: true,
-  sameSite: process.env.COOKIE_SAMESITE || 'lax',
-  secure: process.env.NODE_ENV === 'production',
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-});
+const cookieOpts = () => {
+  const isProd = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    sameSite: process.env.COOKIE_SAMESITE || (isProd ? 'none' : 'lax'),
+    secure: isProd,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  };
+};
 const safe = (a) => ({
   id: a._id,
   name: a.name,

@@ -29,9 +29,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' }, contentSecurityPolicy: false }));
-// CORS & CSRF origin handling (supports localhost and 127.0.0.1 across ports)
-const envOrigins = (process.env.CLIENT_URL || '').split(',').map((o) => o.trim()).filter(Boolean);
-const allowed = Array.from(new Set(['http://localhost:5173', 'http://127.0.0.1:5173', ...envOrigins]));
+// CORS & CSRF origin handling (supports localhost, 127.0.0.1, and deployed frontend origins)
+const envOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+const allowed = Array.from(new Set([
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'https://election-website-frontend-by-raj-gqrj.onrender.com',
+  ...envOrigins,
+]));
 app.use(cors({ origin: allowed, credentials: true }));
 app.use(express.json({ limit: '100kb' }));
 app.use('/api', (req, res, next) => {
