@@ -29,7 +29,7 @@ export const login = ah(async (req, res) => {
   if (!admin || !(await admin.matches(String(req.body.password || ''))))
     return res.status(401).json({ message: 'Invalid email or password' });
   const token = jwt.sign({ id: admin._id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES || '7d' });
-  res.cookie('token', token, cookieOpts()).json({ admin: safe(admin) });
+  res.cookie('token', token, cookieOpts()).json({ admin: safe(admin), token });
 });
 export const me = (req, res) => res.json({ admin: safe(req.admin) });
 export const logout = (_req, res) => res.clearCookie('token', cookieOpts()).json({ message: 'Logged out' });
