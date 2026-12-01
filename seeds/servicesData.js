@@ -73,4 +73,10 @@ export default [
     ['Booth agent deployment', 'Turnout tracking and alerts', 'Incident handling', 'Counting-day coordination'],
     ['Election-day command plan', 'Hourly turnout reports', 'Counting-day team brief'],
     ['Every booth covered', 'Quick response to issues', 'Clear information for decisions']),
+  s('Village & Gram Panchayat Elections', 'Home',
+    'Dedicated campaign management for Gram Pradhan, Sarpanch, BDC, Block Pramukh, and Zilla Panchayat rural elections.',
+    'Rural and village elections are won door-to-door on personal trust, local development issues, and ward-by-ward community networks. We build practical, high-impact grassroots campaigns tailored specifically for Gram Panchayat, Sarpanch, BDC, and Zilla Parishad elections.',
+    ['Ward-by-ward voter list audit and family-level outreach', 'Village development manifesto (water, roads, schools, welfare)', 'Door-to-door Padyatra, Chaupal meetings, and youth mobilization', 'Regional dialect WhatsApp alerts, voice calls, and local poster kits', 'Polling day booth slip distribution and counting-table vigilance'],
+    ['Ward & Mohalla Voter Matrix', 'Village Development Sankalp Patra', 'Dialect Audio/Video & WhatsApp Kit', 'Polling Booth Agent & Turnout Plan'],
+    ['Personal connect with every household in the village', 'Cost-effective strategy built for rural contests', 'Strong booth defense from morning voting till final counting']),
 ];
