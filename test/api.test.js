@@ -321,3 +321,72 @@ describe('5. Upload Validation and Security', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('6. Branded MatShakti Email Page Endpoints', () => {
+  it('GET /api/email/status requires admin auth', async () => {
+    const unauth = await request(app).get('/api/email/status');
+    expect(unauth.status).toBe(401);
+
+    const authRes = await request(app).get('/api/email/status').set('Cookie', adminCookie);
+    expect(authRes.status).toBe(200);
+    expect(typeof authRes.body.configured).toBe('boolean');
+  });
+
+  it('POST /api/email/preview renders MatShakti HTML page and escapes XSS', async () => {
+    const res = await request(app)
+      .post('/api/email/preview')
+      .set('Cookie', adminCookie)
+      .send({
+        subject: 'Campaign Update',
+        recipientName: 'Raj <script>alert(1)</script>',
+        message: 'Testing MatShakti branded email layout.',
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.html).toContain('Mat');
+    expect(res.body.html).toContain('Shakti');
+    expect(res.body.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(res.body.html).not.toContain('<script>alert(1)</script>');
+  });
+
+  it('POST /api/email/send validates recipient email', async () => {
+    const res = await request(app)
+      .post('/api/email/send')
+      .set('Cookie', adminCookie)
+      .send({ to: 'invalid-email', subject: 'Test', message: 'Hello' });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('6. Branded MatShakti Email Endpoints', () => {
+  it('GET /api/email/status requires admin auth and returns config status', async () => {
+    const unauth = await request(app).get('/api/email/status');
+    expect(unauth.status).toBe(401);
+
+    const res = await request(app).get('/api/email/status').set('Cookie', adminCookie);
+    expect(res.status).toBe(200);
+    expect(typeof res.body.configured).toBe('boolean');
+  });
+
+  it('POST /api/email/preview renders MatShakti HTML email page and escapes HTML input', async () => {
+    const res = await request(app)
+      .post('/api/email/preview')
+      .set('Cookie', adminCookie)
+      .send({
+        subject: 'Strategy Briefing',
+        recipientName: 'Raj <script>alert(1)</script>',
+        message: 'Confirmed slot for constituency telemetry.',
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.html).toContain('MatShakti');
+    expect(res.body.html).not.toContain('<script>alert(1)</script>');
+    expect(res.body.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  });
+
+  it('POST /api/email/send validates recipient email address', async () => {
+    const res = await request(app)
+      .post('/api/email/send')
+      .set('Cookie', adminCookie)
+      .send({ to: 'invalid-email', subject: 'Test', message: 'Hello' });
+    expect(res.status).toBe(400);
+  });
+});

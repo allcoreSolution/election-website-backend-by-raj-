@@ -16,9 +16,28 @@ export const submission = (Model, fields, label) =>
       }
     }
     const doc = await Model.create(data);
+    const details = fields
+      .filter((f) => doc[f] !== undefined && doc[f] !== null && String(doc[f]).trim() !== '')
+      .map((f) => ({ label: f.charAt(0).toUpperCase() + f.slice(1), value: doc[f] }));
     const summary = fields.map((f) => `${f}: ${doc[f] ?? ''}`).join('\n');
-    notifyAdmin(`New ${label}`, summary);
-    sendMail(doc.email, `We received your ${label.toLowerCase()} - MatShakti`,
-      `Hello ${doc.name},\n\nThank you for contacting MatShakti. We have received your ${label.toLowerCase()} and will reply within one working day.\n\n${summary}\n\nMatShakti`);
+
+    notifyAdmin(`New ${label} - MatShakti`, summary, {
+      badge: `NEW ${label.toUpperCase()}`,
+      title: `New ${label} Received`,
+      intro: `A new ${label.toLowerCase()} has been submitted via the MatShakti portal.`,
+      details,
+    });
+    sendMail(
+      doc.email,
+      `We received your ${label.toLowerCase()} - MatShakti`,
+      `Thank you for reaching out to MatShakti. Our senior political strategy desk has logged your ${label.toLowerCase()} and will connect with you shortly.`,
+      {
+        badge: `${label.toUpperCase()} RECEIVED`,
+        title: `Your ${label} Has Been Received`,
+        recipientName: doc.name,
+        intro: `Thank you for contacting MatShakti. We have securely recorded your ${label.toLowerCase()} details below:`,
+        details,
+      }
+    );
     res.status(201).json({ message: 'Received', id: doc._id });
   });

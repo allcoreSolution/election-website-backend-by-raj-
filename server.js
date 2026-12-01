@@ -20,6 +20,7 @@ import consultationRoutes from './routes/consultationRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import mediaRoutes from './routes/mediaRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
+import emailRoutes from './routes/emailRoutes.js';
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
   console.error('Set a JWT_SECRET of at least 16 characters in server/.env');
@@ -65,6 +66,7 @@ app.use('/api/consultations', consultationRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/media', mediaRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/email', emailRoutes);
 app.use('/api', notFound);
 
 // Production: serve the built React app from the same server

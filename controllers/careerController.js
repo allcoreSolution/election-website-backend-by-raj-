@@ -14,8 +14,31 @@ applications.create = ah(async (req, res) => {
   if (!job) return res.status(400).json({ message: 'This job opening is no longer available' });
   const { url, publicId } = await saveFile(req.file, 'matshakti/resumes', { private: true });
   const doc = await Application.create({ ...pick(req.body, ['name', 'email', 'phone', 'coverNote']), job: job._id, resume: url, resumeId: publicId });
-  notifyAdmin(`New job application: ${job.title}`, `${doc.name}\n${doc.email}\n${doc.phone}`);
-  sendMail(doc.email, 'Application received - MatShakti', `Hello ${doc.name},\n\nWe have received your application for ${job.title}. Our team will contact you if your profile matches.\n\nMatShakti`);
+  const details = [
+    { label: 'Position', value: job.title },
+    { label: 'Applicant', value: doc.name },
+    { label: 'Email', value: doc.email },
+    { label: 'Phone', value: doc.phone },
+    ...(doc.coverNote ? [{ label: 'Cover Note', value: doc.coverNote }] : []),
+  ];
+  notifyAdmin(`New job application: ${job.title}`, `${doc.name}\n${doc.email}\n${doc.phone}`, {
+    badge: 'NEW APPLICATION',
+    title: `New Application: ${job.title}`,
+    intro: 'A candidate has applied for an open position on the MatShakti Careers portal.',
+    details,
+  });
+  sendMail(
+    doc.email,
+    'Application received - MatShakti',
+    `We have received your application for ${job.title}. Our recruitment team will review your resume and contact you if your profile matches.`,
+    {
+      badge: 'CAREERS DESK',
+      title: 'Job Application Received',
+      recipientName: doc.name,
+      intro: `Thank you for applying to join MatShakti for the position of ${job.title}.`,
+      details,
+    }
+  );
   res.status(201).json({ message: 'Received' });
 });
 

@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import Setting from '../models/Setting.js';
 
 let transporter;
 const getTransporter = () => {
@@ -12,15 +13,271 @@ const getTransporter = () => {
   return transporter;
 };
 
-export async function sendMail(to, subject, text) {
-  const t = getTransporter();
-  if (!t || !to) return false; // email not configured: skip silently
+export function escapeHtml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export async function getSiteBrand() {
+  const fallbackOrigin = (process.env.CLIENT_URL || 'https://election-website-frontend-by-raj-gqrj.onrender.com')
+    .split(',')[0]
+    .trim()
+    .replace(/\/+$/, '');
+
+  let dbSite = {};
   try {
-    await t.sendMail({ from: process.env.MAIL_FROM, to, subject, text });
-    return true;
+    const doc = await Setting.findOne({ key: 'site' }).lean();
+    if (doc?.value && typeof doc.value === 'object') dbSite = doc.value;
+  } catch {
+    // Ignore DB lookup errors in fallback/test contexts
+  }
+
+  return {
+    name: dbSite.name || 'MatShakti',
+    subname: dbSite.subname || 'Strategy • Connect • Empower',
+    tagline: dbSite.tagline || 'सशक्त भारत, सशक्त लोकतंत्र',
+    phone: dbSite.phone || '+91 98765 43210',
+    email: dbSite.email || 'info@matshakti.in',
+    address: dbSite.address || 'New Delhi, India',
+    siteUrl: fallbackOrigin || 'https://election-website-frontend-by-raj-gqrj.onrender.com',
+  };
+}
+
+export function buildEmailHtml({
+  badge = 'MATSHAKTI DISPATCH',
+  title = 'MatShakti Notification',
+  recipientName = '',
+  intro = '',
+  messageText = '',
+  details = [],
+  ctaLabel = '',
+  ctaUrl = '',
+  site = {},
+}) {
+  const brandName = escapeHtml(site.name || 'MatShakti');
+  const subname = escapeHtml(site.subname || 'Strategy • Connect • Empower');
+  const tagline = escapeHtml(site.tagline || 'सशक्त भारत, सशक्त लोकतंत्र');
+  const phone = escapeHtml(site.phone || '+91 98765 43210');
+  const email = escapeHtml(site.email || 'info@matshakti.in');
+  const address = escapeHtml(site.address || 'New Delhi, India');
+  const baseUrl = site.siteUrl || 'https://election-website-frontend-by-raj-gqrj.onrender.com';
+
+  const safeBadge = escapeHtml(badge);
+  const safeTitle = escapeHtml(title);
+  const safeRecipient = escapeHtml(recipientName);
+  const safeIntro = escapeHtml(intro);
+  const formattedMessage = escapeHtml(messageText).replace(/\r?\n/g, '<br />');
+
+  const safeDetails = Array.isArray(details)
+    ? details.filter((d) => d && d.label && d.value !== undefined && d.value !== null && String(d.value).trim() !== '')
+    : [];
+
+  const detailsRowsHtml = safeDetails.length > 0
+    ? `
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 22px 0; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; border-collapse: separate; border-spacing: 0;">
+        <tr>
+          <td colspan="2" style="background-color: #0B2345; color: #ffffff; padding: 10px 16px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">
+            Submission &amp; Dispatch Summary
+          </td>
+        </tr>
+        ${safeDetails.map((d, idx) => `
+          <tr style="background-color: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+            <td style="padding: 11px 16px; font-size: 13px; font-weight: 600; color: #475569; width: 34%; border-top: 1px solid #e2e8f0; vertical-align: top;">
+              ${escapeHtml(d.label)}
+            </td>
+            <td style="padding: 11px 16px; font-size: 13px; color: #0f172a; border-top: 1px solid #e2e8f0; vertical-align: top; word-break: break-word;">
+              ${escapeHtml(String(d.value)).replace(/\r?\n/g, '<br />')}
+            </td>
+          </tr>
+        `).join('')}
+      </table>
+    `
+    : '';
+
+  const safeCtaUrl = ctaUrl ? escapeHtml(ctaUrl) : '';
+  const safeCtaLabel = ctaLabel ? escapeHtml(ctaLabel) : '';
+  const ctaHtml = safeCtaUrl && safeCtaLabel
+    ? `
+      <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 26px 0 8px;">
+        <tr>
+          <td align="center" style="border-radius: 10px; background-color: #F47712;">
+            <a href="${safeCtaUrl}" target="_blank" style="display: inline-block; padding: 13px 28px; font-size: 14px; font-weight: 700; color: #ffffff; text-decoration: none; border-radius: 10px;">
+              ${safeCtaLabel} &rarr;
+            </a>
+          </td>
+        </tr>
+      </table>
+    `
+    : '';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeTitle} | ${brandName}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #eef2f7; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #17243A; -webkit-font-smoothing: antialiased;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #eef2f7; padding: 28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 620px; background-color: #ffffff; border-radius: 18px; overflow: hidden; border: 1px solid #dbe4f0; box-shadow: 0 12px 32px rgba(11, 35, 69, 0.12);">
+
+          <!-- Top Header Banner -->
+          <tr>
+            <td style="background: linear-gradient(135deg, #071a35 0%, #0B2345 60%, #15386b 100%); background-color: #0B2345; padding: 28px 32px; text-align: left;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td style="vertical-align: middle;">
+                    <div style="font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1;">
+                      <span style="color: #ffffff;">Mat</span><span style="color: #F47712;">Shakti</span><sup style="color: #94a3b8; font-size: 11px; font-weight: 600;">™</sup>
+                    </div>
+                    <div style="margin-top: 5px; font-size: 11px; font-weight: 600; color: #cbd5e1; letter-spacing: 0.12em; text-transform: uppercase;">
+                      ${subname}
+                    </div>
+                  </td>
+                  <td align="right" style="vertical-align: middle;">
+                    <span style="display: inline-block; padding: 6px 12px; border-radius: 999px; background-color: rgba(244, 119, 18, 0.18); border: 1px solid rgba(244, 119, 18, 0.45); color: #F47712; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">
+                      ${safeBadge}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Tricolor / Brand Accent Strip -->
+          <tr>
+            <td style="height: 4px; background: linear-gradient(90deg, #F47712 0%, #fb923c 50%, #16a34a 100%); background-color: #F47712; font-size: 0; line-height: 0;">&nbsp;</td>
+          </tr>
+
+          <!-- Main Body -->
+          <tr>
+            <td style="padding: 32px 32px 24px;">
+              <h1 style="margin: 0 0 14px; font-size: 22px; font-weight: 800; color: #0B2345; line-height: 1.3;">
+                ${safeTitle}
+              </h1>
+
+              ${safeRecipient ? `<p style="margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #0f172a;">Hello ${safeRecipient},</p>` : ''}
+
+              ${safeIntro ? `<p style="margin: 0 0 16px; font-size: 14.5px; line-height: 1.65; color: #334155;">${safeIntro}</p>` : ''}
+
+              ${formattedMessage ? `
+                <div style="margin: 14px 0; padding: 16px 18px; background-color: #f8fafc; border-left: 4px solid #F47712; border-radius: 0 10px 10px 0; font-size: 14px; line-height: 1.7; color: #1e293b;">
+                  ${formattedMessage}
+                </div>
+              ` : ''}
+
+              ${detailsRowsHtml}
+
+              ${ctaHtml}
+
+              <!-- NDA Assurance Strip -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top: 26px; background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px;">
+                <tr>
+                  <td style="padding: 12px 16px; font-size: 12px; line-height: 1.5; color: #065f46;">
+                    <strong>100% Strict Confidentiality:</strong> All campaign data, constituency briefings, and communications with <strong>${brandName}</strong> are protected under strict NDA &amp; ECI compliance standards.
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Branded Footer -->
+          <tr>
+            <td style="background-color: #071a35; padding: 24px 32px; color: #cbd5e1;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td>
+                    <div style="font-size: 14px; font-weight: 700; color: #ffffff;">${brandName} Election War Room</div>
+                    <div style="margin-top: 4px; font-size: 12px; color: #F47712; font-weight: 600;">${tagline}</div>
+                    <div style="margin-top: 10px; font-size: 12px; line-height: 1.7; color: #94a3b8;">
+                      Phone: <a href="tel:${phone}" style="color: #e2e8f0; text-decoration: none;">${phone}</a> &nbsp;|&nbsp;
+                      Email: <a href="mailto:${email}" style="color: #e2e8f0; text-decoration: none;">${email}</a><br />
+                      Location: ${address}
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 11px; color: #64748b;">
+                    &copy; ${new Date().getFullYear()} ${brandName}. All rights reserved. &bull;
+                    <a href="${escapeHtml(baseUrl)}" target="_blank" style="color: #F47712; text-decoration: none;">Visit Portal</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+export async function sendRichMail({
+  to,
+  subject,
+  text,
+  badge,
+  title,
+  recipientName,
+  intro,
+  details,
+  ctaLabel,
+  ctaUrl,
+}) {
+  const t = getTransporter();
+  if (!to) return { ok: false, reason: 'Recipient email is missing' };
+  const site = await getSiteBrand();
+  const html = buildEmailHtml({
+    badge: badge || 'MATSHAKTI OFFICIAL',
+    title: title || subject,
+    recipientName,
+    intro,
+    messageText: text,
+    details,
+    ctaLabel: ctaLabel || 'Visit MatShakti Website',
+    ctaUrl: ctaUrl || site.siteUrl,
+    site,
+  });
+
+  if (!t) {
+    return {
+      ok: false,
+      reason: 'SMTP is not configured on the server (set SMTP_HOST, SMTP_USER, SMTP_PASS).',
+      html,
+    };
+  }
+
+  try {
+    await t.sendMail({
+      from: process.env.MAIL_FROM || `${site.name} <${site.email}>`,
+      to,
+      subject,
+      text: text || intro || subject,
+      html,
+    });
+    return { ok: true, html };
   } catch (e) {
     console.error('Email failed:', e.message);
-    return false;
+    return { ok: false, reason: e.message, html };
   }
 }
-export const notifyAdmin = (subject, text) => sendMail(process.env.ADMIN_NOTIFY_EMAIL, subject, text);
+
+export async function sendMail(to, subject, text, templateOpts = {}) {
+  const result = await sendRichMail({ to, subject, text, ...templateOpts });
+  return result.ok;
+}
+
+export const notifyAdmin = (subject, text, templateOpts = {}) =>
+  sendMail(process.env.ADMIN_NOTIFY_EMAIL, subject, text, {
+    badge: 'ADMIN ALERT',
+    ctaLabel: 'Open Admin Console',
+    ...templateOpts,
+  });
