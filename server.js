@@ -21,6 +21,7 @@ import settingsRoutes from './routes/settingsRoutes.js';
 import mediaRoutes from './routes/mediaRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
 import emailRoutes from './routes/emailRoutes.js';
+import StoredFile from './models/StoredFile.js';
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
   console.error('Set a JWT_SECRET of at least 16 characters in server/.env');
@@ -52,6 +53,20 @@ app.use('/api', (req, res, next) => {
 app.use(cookieParser());
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 600, standardHeaders: true, legacyHeaders: false }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.get('/uploads/:filename', async (req, res, next) => {
+  try {
+    const doc = await StoredFile.findOne({
+      filename: path.basename(req.params.filename),
+      isPrivate: { $ne: true },
+    });
+    if (!doc?.data) return next();
+    res.setHeader('Content-Type', doc.mimeType || 'application/octet-stream');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    return res.send(doc.data);
+  } catch (e) {
+    return next(e);
+  }
+});
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRoutes);

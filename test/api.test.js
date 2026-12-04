@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import fs from 'fs/promises';
+import path from 'path';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import app from '../server.js';
@@ -321,6 +323,37 @@ describe('5. Upload Validation and Security', () => {
     const fakeId = new mongoose.Types.ObjectId().toString();
     const res = await request(app).get(`/api/applications/${fakeId}/resume`);
     expect(res.status).toBe(401);
+  });
+
+  it('POST /api/media/upload persists image in MongoDB and serves /uploads/:filename even after disk removal', async () => {
+    // 1x1 valid PNG binary
+    const pngBytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64'
+    );
+    const upRes = await request(app)
+      .post('/api/media/upload')
+      .set('Cookie', adminCookie)
+      .attach('file', pngBytes, 'persist-test.png');
+    expect(upRes.status).toBe(201);
+    const { _id, url, publicId } = upRes.body;
+    expect(url).toMatch(/^\/uploads\/.+\.png$/);
+
+    // Simulate Render ephemeral disk wipe
+    await fs.unlink(path.join(process.cwd(), 'uploads', publicId)).catch(() => {});
+
+    // Still serves 200 OK from MongoDB StoredFile fallback
+    const getRes = await request(app).get(url);
+    expect(getRes.status).toBe(200);
+    expect(getRes.headers['content-type']).toContain('image/png');
+    expect(Buffer.compare(getRes.body, pngBytes)).toBe(0);
+
+    // Clean up removes both Media and StoredFile
+    const delRes = await request(app).delete(`/api/media/${_id}`).set('Cookie', adminCookie);
+    expect(delRes.status).toBe(200);
+
+    const afterDel = await request(app).get(url);
+    expect(afterDel.status).toBe(404);
   });
 });
 
